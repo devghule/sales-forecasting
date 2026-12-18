@@ -1,0 +1,21 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements-dev.txt
+      - run: pytest -q
+      - name: Smoke run on synthetic data
+        run: |
+          python -m src.make_synthetic --out data/synthetic.csv --stores 3 --items 10
+          python -m src.run_pipeline --csv data/synthetic.csv --db data/ci.db
