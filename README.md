@@ -44,7 +44,27 @@ python -m src.make_synthetic --out data/synthetic.csv
 python -m src.run_pipeline --csv data/synthetic.csv --fast
 ```
 
-The notebook `notebooks/analysis.ipynb` walks through the same steps with charts. The real results of your run are written to `reports/results.md`.
+The notebook `notebooks/analysis.ipynb` walks through the same steps with charts. Results of the run are in `reports/results.md`.
+
+## Results (real Kaggle data, 913,000 rows)
+
+Holdout = final 30 days (2-31 Dec 2017), never used for tuning. Full tables and tuning grids: [`reports/results.md`](reports/results.md). Charts: `reports/figures/`.
+
+| Model | MAE | RMSE | SMAPE % | WAPE % | Train SMAPE % |
+|---|---|---|---|---|---|
+| Seasonal naive (same weekday last year) | 7.51 | 9.73 | 19.43 | 16.77 | - |
+| Linear Regression | 7.09 | 9.02 | 22.76 | 15.83 | 15.29 |
+| Random Forest (tuned) | 5.79 | 7.70 | 14.30 | 12.92 | 12.13 |
+| **Gradient Boosting (tuned)** | **5.43** | **7.03** | **13.81** | **12.12** | 12.34 |
+
+**What the results say**
+
+- Gradient Boosting cuts error by about 28% against the baseline (MAE 7.51 to 5.43; SMAPE 19.43 to 13.81). Random Forest is close but takes about 7x longer to fit (69s vs 10s).
+- Linear Regression beats the baseline on MAE, RMSE and WAPE but is worse on SMAPE, and its train-vs-test gap is large (+7.5 points). Sales effects are multiplicative (a weekday or season changes a big item by a lot and a small item by a little), and a linear model adds effects instead. On the lowest-volume quarter of series its SMAPE is 48.7% (predicts about 14.9 when actual is about 20.9). Trees capture the item x weekday x season interactions.
+- Most important features (permutation importance): sales a year ago (`lag_364`), the 7-day average 30 days back, weekday, then item.
+- Patterns in the data: strong yearly cycle (peak in summer, low in winter), steady growth (the yearly peak of the 28-day average rises from about 28k to about 37k units/day over 2013-2017), and a clear weekday effect (Sunday highest, Monday lowest).
+- Tuning mattered little: all 8 Gradient Boosting settings landed within 0.1 SMAPE point in cross-validation, so the default region is already near the best.
+- The holdout SMAPE (13.8) is higher than the cross-validation SMAPE (11.8). The holdout is December, which may be harder than the earlier validation windows. I have not investigated this further.
 
 ## Design decisions and why
 
